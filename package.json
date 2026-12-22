@@ -1,18 +1,27 @@
 {
   "name": "ai-ticket-system",
   "version": "1.0.0",
-  "description": "AI-powered ticket triage system: Gemini-based priority classification, Inngest event-driven pipeline, RBAC + JWT auth across 3 permission tiers, and regex-based skill-to-moderator assignment.",
+  "description": "AI-powered ticket triage system: Gemini-based priority classification, Inngest event-driven pipeline (with inline fallback), RBAC + JWT auth across 3 permission tiers, and regex-based skill-to-moderator assignment.",
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed": "node src/utils/seed.js"
+    "demo": "node src/demo.js",
+    "test": "node --test"
   },
-  "keywords": ["ai", "tickets", "triage", "gemini", "inngest", "rbac", "jwt"],
+  "keywords": [
+    "ai",
+    "tickets",
+    "triage",
+    "gemini",
+    "inngest",
+    "rbac",
+    "jwt"
+  ],
   "license": "MIT",
   "dependencies": {
-    "@google/generative-ai": "^0.21.0",
+    "@google/genai": "^3.12.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
@@ -23,6 +32,10 @@
     "nanoid": "^3.3.7"
   },
   "devDependencies": {
-    "nodemon": "^3.1.4"
+    "nodemon": "^3.1.4",
+    "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

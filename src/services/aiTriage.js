@@ -1,4 +1,7 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { GoogleGenAI } = require('@google/genai');
+
+// "gemini-flash-latest" is Google's auto-updating alias; pin a model ID via GEMINI_MODEL for stable output.
+const DEFAULT_MODEL = 'gemini-flash-latest';
 
 const VALID_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 
@@ -19,7 +22,7 @@ Ticket description: {{description}}`;
 let client = null;
 function getClient() {
   if (!process.env.GEMINI_API_KEY) return null;
-  if (!client) client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+  if (!client) client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   return client;
 }
 
@@ -28,18 +31,25 @@ function safeParseJson(text) {
   return JSON.parse(cleaned);
 }
 
+// Whole-word/phrase match, so "down" doesn't fire on "download" or "ui" on "build".
+function hasTerm(text, term) {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\function heuristicFallback(subject, description) {');
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text);
+}
+
 function heuristicFallback(subject, description) {
   // Used when no GEMINI_API_KEY is configured, or the API call fails, so the
   // pipeline degrades gracefully instead of blocking ticket creation.
   const text = `${subject} ${description}`.toLowerCase();
 
   const urgentWords = ['down', 'outage', 'breach', 'security', 'urgent', 'cannot login', "can't login", 'data loss'];
-  const highWords = ['error', 'failing', 'broken', 'blocked', 'payment', 'crash'];
+  // Money problems (double charges, refunds) are customer-impacting, so they rank high too.
+  const highWords = ['error', 'failing', 'broken', 'blocked', 'payment', 'crash', 'charged', 'billed twice', 'refund'];
 
   let priority = 'medium';
-  if (urgentWords.some((w) => text.includes(w))) priority = 'urgent';
-  else if (highWords.some((w) => text.includes(w))) priority = 'high';
-  else if (text.includes('question') || text.includes('how do i')) priority = 'low';
+  if (urgentWords.some((w) => hasTerm(text, w))) priority = 'urgent';
+  else if (highWords.some((w) => hasTerm(text, w))) priority = 'high';
+  else if (hasTerm(text, 'question') || hasTerm(text, 'how do i')) priority = 'low';
 
   const skillMap = [
     { skill: 'billing', words: ['invoice', 'payment', 'charge', 'refund', 'billing'] },
@@ -49,7 +59,7 @@ function heuristicFallback(subject, description) {
     { skill: 'api', words: ['api', 'endpoint', 'rest', 'webhook'] },
     { skill: 'security', words: ['breach', 'security', 'vulnerability', 'exploit'] },
   ];
-  const requiredSkills = skillMap.filter((s) => s.words.some((w) => text.includes(w))).map((s) => s.skill);
+  const requiredSkills = skillMap.filter((s) => s.words.some((w) => hasTerm(text, w))).map((s) => s.skill);
 
   return {
     priority,
@@ -73,12 +83,13 @@ async function triageTicket({ subject, description }) {
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-1.5-flash' });
     const prompt = TRIAGE_PROMPT.replace('{{subject}}', subject).replace('{{description}}', description);
-
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
-    const parsed = safeParseJson(text);
+    const result = await genAI.models.generateContent({
+      model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
+      contents: prompt,
+      config: { responseMimeType: 'application/json', temperature: 0.2 },
+    });
+    const parsed = safeParseJson(result.text || '');
 
     if (!VALID_PRIORITIES.includes(parsed.priority)) {
       throw new Error(`Model returned invalid priority: ${parsed.priority}`);
@@ -99,4 +110,4 @@ async function triageTicket({ subject, description }) {
   }
 }
 
-module.exports = { triageTicket, VALID_PRIORITIES };
+module.exports = { triageTicket, heuristicFallback, VALID_PRIORITIES };
