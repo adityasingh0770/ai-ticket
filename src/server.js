@@ -11,6 +11,7 @@ const { notifyOnTriage } = require('./inngest/functions/notifyOnTriage');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const ticketRoutes = require('./routes/tickets');
+const { seedDemo } = require('./utils/seed');
 
 function assertEnv() {
   if (!process.env.JWT_SECRET) {
@@ -47,10 +48,17 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`AI Ticket System listening on http://localhost:${PORT}`);
-  console.log(`Inngest endpoint:            http://localhost:${PORT}/api/inngest`);
-});
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+  const start = async () => {
+    if (process.env.SEED_DEMO === '1' || process.env.SEED_DEMO === 'true') await seedDemo();
+    app.listen(PORT, () => {
+      console.log(`AI Ticket System listening on http://localhost:${PORT}`);
+      console.log(`Inngest endpoint:            http://localhost:${PORT}/api/inngest`);
+      console.log(`Triage mode:                 ${process.env.TRIAGE_MODE === 'inline' ? 'inline' : 'inngest (inline fallback)'}`);
+    });
+  };
+  start();
+}
 
 module.exports = app;

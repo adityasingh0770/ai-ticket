@@ -41,6 +41,9 @@ const db = {
   listModeratorProfiles() {
     return [...moderators.values()];
   },
+  removeModeratorProfile(userId) {
+    return moderators.delete(userId);
+  },
   incrementModeratorLoad(userId, delta = 1) {
     const m = moderators.get(userId);
     if (!m) return null;
@@ -61,6 +64,7 @@ const db = {
       tags: [],
       assignedTo: null,
       triage: null, // raw AI triage result for auditability
+      comments: [],
       createdAt: now,
       updatedAt: now,
       ...ticket,
@@ -88,6 +92,20 @@ const db = {
   },
   deleteTicket(id) {
     return tickets.delete(id);
+  },
+  addComment(ticketId, comment) {
+    const ticket = tickets.get(ticketId);
+    if (!ticket) return null;
+    const record = { id: nanoid(), createdAt: new Date().toISOString(), ...comment };
+    tickets.set(ticketId, { ...ticket, comments: [...(ticket.comments || []), record], updatedAt: record.createdAt });
+    return record;
+  },
+
+  /** Clears all data (used by tests). */
+  reset() {
+    users.clear();
+    tickets.clear();
+    moderators.clear();
   },
 };
 
